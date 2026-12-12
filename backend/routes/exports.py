@@ -212,12 +212,12 @@ async def export_filtered_pdf(payload: PdfExportRequest):
         if is_first:
             page.draw_rect(
                 fitz.Rect(margin, y, page_w - margin, y + 34),
-                color=(0.04, 0.08, 0.15),
-                fill=(0.04, 0.08, 0.15),
+                color=(0.13, 0.11, 0.27),
+                fill=(0.13, 0.11, 0.27),
             )
             page.insert_text(
                 (margin + 12, y + 22),
-                "FinDoc AI  |  Filtered Transactions Report",
+                "Statlix  |  Filtered Transactions Report",
                 fontsize=14,
                 fontname="helv",
                 color=(1, 1, 1),
@@ -226,21 +226,21 @@ async def export_filtered_pdf(payload: PdfExportRequest):
             ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
             page.draw_rect(
                 fitz.Rect(margin, y, page_w - margin, y + 22),
-                color=(0.88, 0.91, 0.94),
-                fill=(0.96, 0.98, 0.99),
+                color=(0.73, 0.66, 1.0),
+                fill=(0.96, 0.96, 1.0),
             )
             page.insert_text(
                 (margin + 10, y + 14),
                 f"Generated: {ts}    |    Rows: {len(txs)}    |    Total Credit: {total_credit:,.2f}    |    Total Debit: {total_debit:,.2f}",
                 fontsize=9,
                 fontname="helv",
-                color=(0.1, 0.15, 0.25),
+                color=(0.13, 0.11, 0.27),
             )
             y += 28
         page.draw_rect(
             fitz.Rect(margin, y, page_w - margin, y + 22),
-            color=(0.05, 0.58, 0.53),
-            fill=(0.05, 0.58, 0.53),
+            color=(0.39, 0.36, 0.86),
+            fill=(0.39, 0.36, 0.86),
         )
         for idx, title in enumerate(col_titles):
             page.insert_text((col_x[idx] + 6, y + 15), title, fontsize=8.5, fontname="helv", color=(1, 1, 1))

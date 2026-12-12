@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from config import settings
 from database import Base, engine
 import models  # noqa: F401
+from routes.auth import router as auth_router
 from routes.documents import router as documents_router
 from routes.exports import router as exports_router
 from routes.qa import router as qa_router
@@ -30,6 +31,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router)
 app.include_router(documents_router)
 app.include_router(transactions_router)
 app.include_router(rag_router)

@@ -1,14 +1,29 @@
 import { useCallback, useEffect, useState } from 'react'
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
+import { Sun, Moon, LogOut } from 'lucide-react'
+import AuthPage from './components/AuthPage'
 import Sidebar from './components/Sidebar'
 import Dashboard from './components/Dashboard'
 import DocumentManager from './components/DocumentManager'
+import MyDocuments from './components/MyDocuments'
 import AiAssistant from './components/AiAssistant'
 import TransactionsTable from './components/TransactionsTable'
+import Analytics from './components/Analytics'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 
 function App() {
-  const [activeTab, setActiveTab] = useState('documents')
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('statlix-user')
+      return saved ? JSON.parse(saved) : null
+    } catch {
+      return null
+    }
+  })
+  const [activeTab, setActiveTab] = useState('upload')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [theme, setTheme] = useState(() => localStorage.getItem('statlix-theme') || 'light')
   const [backendStatus, setBackendStatus] = useState('checking')
   const [documents, setDocuments] = useState([])
   const [transactions, setTransactions] = useState([])
@@ -17,15 +32,20 @@ function App() {
       id: 'm-1',
       role: 'assistant',
       content:
-        'Welcome to FinDoc AI! Upload your bank statement PDFs in Document Management, then ask me any question about your transactions.',
+        'Welcome to FinDoc AI! Upload your bank statement PDFs in Document Upload, then ask me any question about your transactions.',
       sources: [],
     },
   ])
   const [isThinking, setIsThinking] = useState(false)
 
+  const userHeaders = user ? { 'X-User-Id': user.id } : {}
+
   const refreshTransactions = useCallback(async () => {
+    if (!user) return
     try {
-      const res = await fetch(`${API_BASE_URL}/api/transactions?limit=500`)
+      const res = await fetch(`${API_BASE_URL}/api/transactions`, {
+        headers: { 'X-User-Id': user.id },
+      })
       if (!res.ok) return
       const data = await res.json()
       const mapped = (data.transactions || []).map((tx) => ({
@@ -36,7 +56,7 @@ function App() {
     } catch {
       // Backend may be starting up
     }
-  }, [])
+  }, [user])
 
   useEffect(() => {
     fetch(`${API_BASE_URL}/health`)
@@ -44,13 +64,21 @@ function App() {
       .then((data) => setBackendStatus(data.status === 'ok' ? 'ok' : 'error'))
       .catch(() => setBackendStatus('error'))
 
-    fetch(`${API_BASE_URL}/api/documents`)
+    if (!user) return
+
+    fetch(`${API_BASE_URL}/api/documents`, { headers: { 'X-User-Id': user.id } })
       .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data) => setDocuments(data.documents || []))
+      .then((data) => {
+        const docs = data.documents || []
+        setDocuments(docs)
+        if (docs.some((d) => d.status === 'processed')) {
+          setActiveTab('overview')
+        }
+      })
       .catch(() => {})
 
     refreshTransactions()
-  }, [refreshTransactions])
+  }, [refreshTransactions, user])
 
   const extractDocument = async (docId, password = null) => {
     setDocuments((prev) =>
@@ -59,7 +87,7 @@ function App() {
     try {
       const res = await fetch(`${API_BASE_URL}/api/documents/${docId}/extract`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...userHeaders },
         body: JSON.stringify(password ? { password } : {}),
       })
       const data = await res.json()
@@ -84,6 +112,7 @@ function App() {
     try {
       const res = await fetch(`${API_BASE_URL}/api/documents/upload`, {
         method: 'POST',
+        headers: userHeaders,
         body: formData,
       })
       const data = await res.json()
@@ -153,7 +182,7 @@ function App() {
     try {
       const res = await fetch(`${API_BASE_URL}/api/qa/ask`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...userHeaders },
         body: JSON.stringify({ question: text }),
       })
       const data = await res.json()
@@ -184,38 +213,118 @@ function App() {
 
   const hasProcessedDocs = documents.some((d) => d.status === 'processed')
 
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next = prev === 'light' ? 'dark' : 'light'
+      localStorage.setItem('statlix-theme', next)
+      return next
+    })
+  }
+
+  const handleAuthSuccess = (loggedInUser) => {
+    localStorage.setItem('statlix-user', JSON.stringify(loggedInUser))
+    setUser(loggedInUser)
+    setDocuments([])
+    setTransactions([])
+  }
+
+  const handleLogout = () => {
+    localStorage.removeItem('statlix-user')
+    setUser(null)
+    setDocuments([])
+    setTransactions([])
+    setActiveTab('upload')
+  }
+
+  if (!user) {
+    return <AuthPage onAuthSuccess={handleAuthSuccess} />
+  }
+
   return (
-    <div className="app-shell">
-      <Sidebar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        backendStatus={backendStatus}
-        hasProcessedDocs={hasProcessedDocs}
-      />
-      <main className="main-content">
-        {activeTab === 'dashboard' && (
-          <Dashboard documents={documents} transactions={transactions} />
-        )}
-        {activeTab === 'documents' && (
-          <DocumentManager
-            documents={documents}
-            onAddFiles={handleAddFiles}
-            onSubmitPassword={handleSubmitPassword}
-            onRemoveDocument={handleRemoveDocument}
-          />
-        )}
-        {activeTab === 'assistant' && (
-          <AiAssistant
-            messages={messages}
-            onSendMessage={handleSendMessage}
-            isThinking={isThinking}
-          />
-        )}
-        {activeTab === 'transactions' && (
-          <TransactionsTable transactions={transactions} />
-        )}
-      </main>
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div className="app-shell" data-theme={theme}>
+        <Sidebar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          backendStatus={backendStatus}
+          hasProcessedDocs={hasProcessedDocs}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        />
+        <main className="main-content">
+          <div className="top-bar" style={{ gap: '0.6rem', alignItems: 'center' }}>
+            <span className="muted" style={{ fontSize: '0.85rem', marginRight: 'auto' }}>
+              Signed in as <strong>{user.name}</strong>
+            </span>
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              onClick={toggleTheme}
+              aria-label="Toggle dark/light theme"
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+            </button>
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              onClick={handleLogout}
+              aria-label="Logout"
+            >
+              <LogOut size={16} />
+              <span>Logout</span>
+            </button>
+          </div>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+            >
+              {activeTab === 'overview' && (
+                <Dashboard
+                  documents={documents}
+                  transactions={transactions}
+                  onNavigate={setActiveTab}
+                />
+              )}
+              {activeTab === 'upload' && (
+                <DocumentManager
+                  documents={documents}
+                  onAddFiles={handleAddFiles}
+                  onSubmitPassword={handleSubmitPassword}
+                  onRemoveDocument={handleRemoveDocument}
+                />
+              )}
+              {activeTab === 'documents' && (
+                <MyDocuments
+                  documents={documents}
+                  transactions={transactions}
+                  onRemoveDocument={handleRemoveDocument}
+                  onViewTransactions={() => setActiveTab('transactions')}
+                />
+              )}
+              {activeTab === 'transactions' && (
+                <TransactionsTable transactions={transactions} />
+              )}
+              {activeTab === 'assistant' && (
+                <AiAssistant
+                  messages={messages}
+                  onSendMessage={handleSendMessage}
+                  isThinking={isThinking}
+                />
+              )}
+              {activeTab === 'analytics' && (
+                <Analytics transactions={transactions} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+          <footer className="watermark-footer">JEGATH M • 2026</footer>
+        </main>
+      </div>
+    </MotionConfig>
   )
 }
 

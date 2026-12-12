@@ -10,6 +10,7 @@ def test_hybrid_qa_routing_and_sources():
     page = doc.new_page()
     page.insert_text(
         (72, 72),
+        "Account Statement\n"
         "2025-01-14 UPI/DR/501498231/Rajesh Kumar 25000.00 0.00 145000.00\n"
         "Monthly rent payment for Bangalore office space.\n",
     )

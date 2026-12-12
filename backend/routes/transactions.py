@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -18,12 +18,14 @@ async def list_transactions(
     min_amount: Optional[float] = None,
     max_amount: Optional[float] = None,
     source_file: Optional[str] = None,
-    limit: int = Query(default=50, ge=1, le=500),
+    limit: Optional[int] = Query(default=None, ge=1),
     offset: int = Query(default=0, ge=0),
+    x_user_id: str = Header(default="default-user"),
     db: Session = Depends(get_db),
 ):
     return query_transactions(
         db=db,
+        user_id=x_user_id,
         date_from=date_from,
         date_to=date_to,
         entity=entity,
@@ -38,5 +40,8 @@ async def list_transactions(
 
 
 @router.get("/summary")
-async def transaction_summary(db: Session = Depends(get_db)):
-    return get_transaction_summary(db=db)
+async def transaction_summary(
+    x_user_id: str = Header(default="default-user"),
+    db: Session = Depends(get_db),
+):
+    return get_transaction_summary(db=db, user_id=x_user_id)

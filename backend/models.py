@@ -7,7 +7,11 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(String, primary_key=True, index=True)
+    name = Column(String, nullable=False, default="User")
     email = Column(String, unique=True, nullable=False, index=True)
+    phone = Column(String, nullable=False, default="")
+    password_hash = Column(String, nullable=False, default="")
+    reset_code = Column(String, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
 

@@ -2,14 +2,15 @@ from pathlib import Path
 from typing import List
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from config import settings
 from database import get_db
 from services.document_service import document_store, validate_pdf_bytes
-from services.pdf_extractor import extract_pdf_data, is_bank_statement
+from services.hybrid_qa import _SESSION_MEMORY
+from services.pdf_extractor import extract_pdf_data, extract_statement_metadata, is_bank_statement
 from services.pdf_security import is_pdf_encrypted, verify_pdf_password
 from services.rag_service import delete_document_chunks, index_document_pages
 from services.transaction_engine import save_document_transactions
@@ -26,28 +27,40 @@ class ExtractRequest(BaseModel):
 
 
 @router.get("")
-async def list_documents(db: Session = Depends(get_db)):
-    docs = document_store.list_all()
-    if not docs:
-        db_docs = db.query(DocumentModel).order_by(DocumentModel.uploaded_at.desc()).all()
-        docs = [
-            {
-                "id": d.id,
-                "filename": d.filename,
-                "size": d.size,
-                "status": d.status,
-                "encrypted": d.encrypted,
-                "unlocked": True,
-                "error": None,
-                "uploaded_at": d.uploaded_at.isoformat() if d.uploaded_at else None,
-            }
-            for d in db_docs
-        ]
-    return {"documents": docs}
+async def list_documents(
+    x_user_id: str = Header(default="default-user"),
+    db: Session = Depends(get_db),
+):
+    db_docs = (
+        db.query(DocumentModel)
+        .filter(DocumentModel.user_id == x_user_id)
+        .order_by(DocumentModel.uploaded_at.desc())
+        .all()
+    )
+    docs_by_id = {
+        d.id: {
+            "id": d.id,
+            "filename": d.filename,
+            "size": d.size,
+            "status": d.status,
+            "encrypted": d.encrypted,
+            "unlocked": True,
+            "error": None,
+            "uploaded_at": d.uploaded_at.isoformat() if d.uploaded_at else None,
+        }
+        for d in db_docs
+    }
+    for mem_doc in document_store.list_all(user_id=x_user_id):
+        if mem_doc["id"] not in docs_by_id:
+            docs_by_id[mem_doc["id"]] = mem_doc
+    return {"documents": list(docs_by_id.values())}
 
 
 @router.post("/upload")
-async def upload_documents(files: List[UploadFile] = File(...)):
+async def upload_documents(
+    files: List[UploadFile] = File(...),
+    x_user_id: str = Header(default="default-user"),
+):
     if not files:
         raise HTTPException(status_code=400, detail="No files provided.")
 
@@ -75,6 +88,7 @@ async def upload_documents(files: List[UploadFile] = File(...)):
             stored_path=dest_path,
             status=status,
             encrypted=encrypted,
+            user_id=x_user_id,
         )
         uploaded.append(doc)
 
@@ -105,6 +119,7 @@ async def unlock_document(doc_id: str, payload: UnlockRequest):
 async def extract_document(
     doc_id: str,
     payload: ExtractRequest | None = None,
+    x_user_id: str = Header(default="default-user"),
     db: Session = Depends(get_db),
 ):
     record = document_store.get(doc_id)
@@ -143,11 +158,15 @@ async def extract_document(
         size=record["size"],
         encrypted=record["encrypted"],
         transactions=result["transactions"],
+        user_id=x_user_id,
     )
+    stmt_meta = extract_statement_metadata(result["pages"])
     index_document_pages(
         document_id=doc_id,
         filename=record["filename"],
         pages=result["pages"],
+        user_id=x_user_id,
+        statement_metadata=stmt_meta,
     )
     return {
         "document_id": doc_id,
@@ -182,4 +201,5 @@ async def delete_document(doc_id: str, db: Session = Depends(get_db)):
     if not deleted_mem and not doc_deleted and not tx_deleted:
         raise HTTPException(status_code=404, detail="Document not found.")
     delete_document_chunks(doc_id)
+    _SESSION_MEMORY.clear()
     return {"status": "deleted", "id": doc_id}

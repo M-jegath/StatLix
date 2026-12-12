@@ -46,6 +46,7 @@ function normalizeDate(raw) {
 }
 
 export default function TransactionsTable({ transactions }) {
+  const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
   const [yearFilter, setYearFilter] = useState('')
@@ -71,6 +72,25 @@ export default function TransactionsTable({ transactions }) {
     })
     return Array.from(years).sort()
   }, [transactions])
+
+  const searchSuggestions = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return []
+    const seen = new Set()
+    const matches = []
+    for (const tx of transactions) {
+      const candidates = [tx.entity, tx.narration]
+      for (const c of candidates) {
+        const val = (c || '').trim()
+        if (val && val.toLowerCase().includes(q) && !seen.has(val)) {
+          seen.add(val)
+          matches.push(val)
+          if (matches.length >= 8) return matches
+        }
+      }
+    }
+    return matches
+  }, [transactions, search])
 
   const filtered = useMemo(() => {
     const minAmt = minAmount !== '' ? parseFloat(minAmount) : null
@@ -153,6 +173,7 @@ export default function TransactionsTable({ transactions }) {
   }
 
   const clearFilters = () => {
+    setSearchInput('')
     setSearch('')
     setTypeFilter('all')
     setYearFilter('')
@@ -188,12 +209,24 @@ export default function TransactionsTable({ transactions }) {
 
       <div className="card">
         <div className="table-controls">
-          <input
-            type="search"
-            placeholder="Search narration, entity, or PDF..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <form
+            className="search-autocomplete"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setSearch(searchInput)
+            }}
+          >
+            <input
+              type="search"
+              placeholder="Enter customer name, narration, or PDF..."
+              value={searchInput}
+              onChange={(e) => {
+                setSearchInput(e.target.value)
+                if (!e.target.value.trim()) setSearch('')
+              }}
+            />
+            <button type="submit">Enter</button>
+          </form>
           <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
             <option value="all">All Types</option>
             <option value="credit">Credits Only</option>

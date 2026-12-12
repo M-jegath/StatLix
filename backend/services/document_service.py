@@ -19,10 +19,12 @@ class DocumentStore:
         stored_path: Path,
         status: str = "uploaded",
         encrypted: bool = False,
+        user_id: str = "default-user",
     ) -> dict:
         doc_id = f"doc-{uuid.uuid4().hex[:12]}"
         record = {
             "id": doc_id,
+            "user_id": user_id,
             "filename": filename,
             "size": size,
             "status": status,
@@ -44,8 +46,11 @@ class DocumentStore:
         record["error"] = None
         return self._public_view(record)
 
-    def list_all(self) -> List[dict]:
-        return [self._public_view(r) for r in reversed(list(self._docs.values()))]
+    def list_all(self, user_id: Optional[str] = None) -> List[dict]:
+        items = list(self._docs.values())
+        if user_id is not None:
+            items = [r for r in items if r.get("user_id") == user_id]
+        return [self._public_view(r) for r in reversed(items)]
 
     def get(self, doc_id: str) -> Optional[dict]:
         return self._docs.get(doc_id)

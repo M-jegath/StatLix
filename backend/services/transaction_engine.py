@@ -60,7 +60,7 @@ def query_transactions(
     min_amount: Optional[float] = None,
     max_amount: Optional[float] = None,
     source_file: Optional[str] = None,
-    limit: int = 50,
+    limit: Optional[int] = None,
     offset: int = 0,
 ) -> Dict:
     q = db.query(Transaction).filter(Transaction.user_id == user_id)
@@ -85,7 +85,8 @@ def query_transactions(
         q = q.filter((Transaction.debit <= max_amount) & (Transaction.credit <= max_amount))
 
     total = q.count()
-    rows = q.order_by(Transaction.date.asc(), Transaction.id.asc()).offset(offset).limit(limit).all()
+    ordered = q.order_by(Transaction.date.asc(), Transaction.id.asc()).offset(offset)
+    rows = ordered.limit(limit).all() if limit and limit > 0 else ordered.all()
 
     return {
         "total": total,

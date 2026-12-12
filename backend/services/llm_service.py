@@ -1,10 +1,24 @@
+import logging
 import re
 from typing import Dict, List
 import httpx
 
 from config import settings
 
+logger = logging.getLogger("findoc.llm")
 ACCOUNT_NUMBER_RE = re.compile(r"\b\d{10,18}\b")
+
+FIN_DOC_SYSTEM_PROMPT = (
+    "You are FinDoc-AI, a precise financial document assistant.\n"
+    "Rules:\n"
+    "1. Answer ONLY using the provided bank statement evidence and SQL calculations.\n"
+    "2. Never invent transaction details, dates, amounts, balances, or account info.\n"
+    "3. If the answer is unavailable in the provided evidence, explicitly say: "
+    "\"I couldn't find this information in your uploaded bank statement.\"\n"
+    "4. Clearly distinguish between Debit and Credit transactions, and format amounts in INR (₹).\n"
+    "5. Use a clean Markdown table when listing multiple transactions or comparing totals.\n"
+    "6. Never include bracketed citation numbers like [1] or 【1】."
+)
 
 
 def redact_sensitive_text(text: str) -> str:
@@ -77,7 +91,7 @@ async def generate_grounded_answer(question: str, evidence_items: List[Dict]) ->
     payload = {
         "model": settings.groq_model,
         "messages": [
-            {"role": "system", "content": "You are a precise financial document assistant."},
+            {"role": "system", "content": FIN_DOC_SYSTEM_PROMPT},
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.1,
@@ -86,6 +100,7 @@ async def generate_grounded_answer(question: str, evidence_items: List[Dict]) ->
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             res = await client.post(settings.groq_api_url, headers=headers, json=payload)
+            logger.info("Groq API status=%s model=%s", res.status_code, settings.groq_model)
             if res.status_code == 429:
                 return {
                     "answer": "Groq API rate limit reached. Please try again shortly.",

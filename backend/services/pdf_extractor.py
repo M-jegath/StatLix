@@ -176,6 +176,47 @@ STATEMENT_KEYWORDS = (
 )
 
 
+def extract_statement_metadata(pages_text: List[Dict]) -> Dict:
+    """Extract account holder, masked account number, statement period, and opening/closing balances."""
+    combined = "\n".join((p.get("text") or "") for p in pages_text[:2])
+    holder_match = re.search(
+        r"(?:Account\s*(?:Holder|Name)|Customer\s*Name|Name)\s*[:\-]\s*([A-Za-z][A-Za-z \.]{2,50})",
+        combined,
+        re.IGNORECASE,
+    )
+    acc_match = re.search(
+        r"(?:Account\s*(?:No|Number|#)|A/C\s*No)\s*[:\-\.]?\s*([X\*\d]{6,18})",
+        combined,
+        re.IGNORECASE,
+    )
+    period_match = re.search(
+        r"(?:Statement\s*Period|Period|From)\s*[:\-]\s*([^\n]{6,50})",
+        combined,
+        re.IGNORECASE,
+    )
+    open_match = re.search(
+        r"(?:Opening\s*Balance)\s*[:\-]?\s*[₹$]?\s*([\d,]+\.\d{2})",
+        combined,
+        re.IGNORECASE,
+    )
+    close_match = re.search(
+        r"(?:Closing\s*Balance)\s*[:\-]?\s*[₹$]?\s*([\d,]+\.\d{2})",
+        "\n".join((p.get("text") or "") for p in pages_text[-2:]),
+        re.IGNORECASE,
+    )
+
+    raw_acc = acc_match.group(1).strip() if acc_match else ""
+    masked_acc = f"****{raw_acc[-4:]}" if len(raw_acc) >= 4 else raw_acc
+
+    return {
+        "account_holder": holder_match.group(1).strip() if holder_match else "",
+        "account_identifier": masked_acc,
+        "statement_period": period_match.group(1).strip() if period_match else "",
+        "opening_balance": _parse_amount(open_match.group(1)) if open_match else None,
+        "closing_balance": _parse_amount(close_match.group(1)) if close_match else None,
+    }
+
+
 def is_bank_statement(pages_text: List[Dict], transactions: List[Dict]) -> bool:
     """Verify that the PDF looks like a bank e-statement with transaction records."""
     if not transactions:

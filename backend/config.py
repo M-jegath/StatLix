@@ -12,9 +12,13 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_api_url: str = "https://api.groq.com/openai/v1/chat/completions"
     groq_model: str = "openai/gpt-oss-20b"
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_pass: str = ""
 
     class Config:
-        env_file = (".env", "../.env", "../.env.example")
+        env_file = (".env", "../.env")
         extra = "ignore"
 
 

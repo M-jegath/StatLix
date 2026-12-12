@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -13,5 +13,9 @@ class AskRequest(BaseModel):
 
 
 @router.post("/ask")
-async def ask_question(payload: AskRequest, db: Session = Depends(get_db)):
-    return await answer_question(db=db, question=payload.question)
+async def ask_question(
+    payload: AskRequest,
+    x_user_id: str = Header(default="default-user"),
+    db: Session = Depends(get_db),
+):
+    return await answer_question(db=db, question=payload.question, user_id=x_user_id)
