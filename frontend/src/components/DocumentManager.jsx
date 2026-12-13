@@ -70,7 +70,7 @@ export default function DocumentManager({
           />
           <UploadCloud size={38} className="upload-icon" />
           <span className="upload-title">Drop PDF bank statements here, or click to browse</span>
-          <span className="upload-hint">Supports text-based, scanned (OCR), and PIN-protected PDFs</span>
+          <span className="upload-hint">Supports text-based, scanned (OCR), and PIN-protected PDFs • Max 20 MB per PDF</span>
         </label>
         {uploadError && <p className="error-banner">{uploadError}</p>}
       </div>

@@ -16,7 +16,7 @@ const NAV_ITEMS = [
   { id: 'upload', label: 'Document Upload', icon: UploadCloud, requiresDocs: false },
   { id: 'documents', label: 'My Documents', icon: Files, requiresDocs: false },
   { id: 'transactions', label: 'Transaction Explorer', icon: Table2, requiresDocs: true },
-  { id: 'assistant', label: 'AI Assistant', icon: Bot, requiresDocs: true },
+  { id: 'assistant', label: 'AI Assistant (Locked)', icon: Bot, requiresDocs: true, locked: true },
   { id: 'analytics', label: 'Analytics', icon: BarChart3, requiresDocs: true },
 ]
 
@@ -54,18 +54,20 @@ export default function Sidebar({
       <nav className="sidebar-nav" aria-label="Main navigation">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
-          const disabled = item.requiresDocs && !hasProcessedDocs
+          const disabled = item.locked || (item.requiresDocs && !hasProcessedDocs)
           return (
             <button
               key={item.id}
               type="button"
               disabled={disabled}
               title={
-                disabled
-                  ? 'Upload and process at least one PDF first'
-                  : collapsed
-                    ? item.label
-                    : ''
+                item.locked
+                  ? 'AI Assistant is currently locked for upgrades'
+                  : disabled
+                    ? 'Upload and process at least one PDF first'
+                    : collapsed
+                      ? item.label
+                      : ''
               }
               className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
               onClick={() => onSelectTab(item.id)}

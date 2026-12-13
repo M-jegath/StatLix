@@ -8,6 +8,8 @@ import pdfplumber
 from PIL import Image
 import pytesseract
 
+from services.narration_parser import parse_narration
+
 DATE_PATTERN = re.compile(
     r"(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}[-\s](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-\s]\d{2,4})",
     re.IGNORECASE,
@@ -26,12 +28,9 @@ def _parse_amount(raw: str) -> float:
 
 
 def _extract_entity(narration: str) -> str:
-    # Heuristic: take last meaningful segment after '/' or '-'
-    parts = [p.strip() for p in re.split(r"[/\-]", narration) if p.strip()]
-    for part in reversed(parts):
-        if not part.isdigit() and part.upper() not in {"UPI", "DR", "CR", "NEFT", "IMPS"}:
-            return part
-    return ""
+    parsed = parse_narration(narration)
+    name = parsed["counterparty_name"]
+    return "" if name == "Unknown" else name
 
 
 def _ocr_page(page: fitz.Page) -> str:

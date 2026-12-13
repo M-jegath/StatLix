@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
-import { Sun, Moon, LogOut } from 'lucide-react'
+import { Sun, Moon, LogOut, TrendingUp } from 'lucide-react'
 import AuthPage from './components/AuthPage'
 import Sidebar from './components/Sidebar'
 import Dashboard from './components/Dashboard'
@@ -13,14 +13,8 @@ import Analytics from './components/Analytics'
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 
 function App() {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('statlix-user')
-      return saved ? JSON.parse(saved) : null
-    } catch {
-      return null
-    }
-  })
+  const [showSplash, setShowSplash] = useState(true)
+  const [user, setUser] = useState(null)
   const [activeTab, setActiveTab] = useState('upload')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [theme, setTheme] = useState(() => localStorage.getItem('statlix-theme') || 'light')
@@ -57,6 +51,11 @@ function App() {
       // Backend may be starting up
     }
   }, [user])
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowSplash(false), 3000)
+    return () => clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     fetch(`${API_BASE_URL}/health`)
@@ -222,18 +221,54 @@ function App() {
   }
 
   const handleAuthSuccess = (loggedInUser) => {
-    localStorage.setItem('statlix-user', JSON.stringify(loggedInUser))
     setUser(loggedInUser)
     setDocuments([])
     setTransactions([])
   }
 
   const handleLogout = () => {
-    localStorage.removeItem('statlix-user')
     setUser(null)
     setDocuments([])
     setTransactions([])
     setActiveTab('upload')
+  }
+
+  if (showSplash) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <div className="splash-screen">
+          <motion.div
+            className="splash-content"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <motion.div
+              className="splash-logo"
+              initial={{ rotate: -15, scale: 0.7 }}
+              animate={{ rotate: 0, scale: 1 }}
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <TrendingUp size={38} />
+            </motion.div>
+            <motion.h1
+              className="splash-title"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2, duration: 0.45 }}
+            >
+              Statlix
+            </motion.h1>
+            <motion.div
+              className="splash-bar"
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ delay: 0.35, duration: 2.4, ease: 'easeInOut' }}
+            />
+          </motion.div>
+        </div>
+      </MotionConfig>
+    )
   }
 
   if (!user) {

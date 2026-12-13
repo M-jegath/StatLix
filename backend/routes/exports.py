@@ -1,6 +1,7 @@
 import csv
 from datetime import datetime, timezone
 from io import BytesIO, StringIO
+import re
 from typing import List, Optional
 import fitz
 from fastapi import APIRouter, Depends, Header, Query
@@ -16,6 +17,32 @@ from services.transaction_engine import query_transactions
 router = APIRouter(prefix="/api/exports", tags=["Exports"])
 
 HEADERS = ["Date", "Entity", "Narration", "Debit", "Credit", "Balance", "Source PDF", "Page"]
+
+_MONTH_MAP = {
+    "jan": "01", "feb": "02", "mar": "03", "apr": "04", "may": "05", "jun": "06",
+    "jul": "07", "aug": "08", "sep": "09", "oct": "10", "nov": "11", "dec": "12",
+}
+_TIME_RE = re.compile(r"\b(\d{2}:\d{2}:\d{2})\b")
+
+
+def _sort_key_asc(tx: dict):
+    raw_date = str(tx.get("date") or "").strip()
+    iso = raw_date
+    m_mon = re.match(r"^(\d{1,2})[-\s]([A-Za-z]{3})[a-z]*[-\s](\d{2,4})$", raw_date)
+    if m_mon:
+        mon = _MONTH_MAP.get(m_mon.group(2).lower(), "00")
+        yr = f"20{m_mon.group(3)}" if len(m_mon.group(3)) == 2 else m_mon.group(3)
+        iso = f"{yr}-{mon}-{m_mon.group(1).zfill(2)}"
+    else:
+        m_dmy = re.match(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$", raw_date)
+        if m_dmy:
+            yr = f"20{m_dmy.group(3)}" if len(m_dmy.group(3)) == 2 else m_dmy.group(3)
+            iso = f"{yr}-{m_dmy.group(2).zfill(2)}-{m_dmy.group(1).zfill(2)}"
+
+    text = f"{tx.get('narration') or ''} {tx.get('entity') or ''}"
+    tm = _TIME_RE.search(text)
+    t_str = tm.group(1) if tm else "00:00:00"
+    return (iso, t_str, int(tx.get("id") or 0))
 
 
 @router.get("/csv")
@@ -196,7 +223,7 @@ class PdfExportRequest(BaseModel):
 
 @router.post("/pdf")
 async def export_filtered_pdf(payload: PdfExportRequest):
-    txs = payload.transactions
+    txs = sorted(payload.transactions, key=_sort_key_asc)
     total_credit = sum(float(tx.get("credit") or 0.0) for tx in txs)
     total_debit = sum(float(tx.get("debit") or 0.0) for tx in txs)
 

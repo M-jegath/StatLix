@@ -109,10 +109,10 @@ export default function Dashboard({ documents, transactions, onNavigate }) {
           <button
             type="button"
             className="btn-secondary"
-            disabled={readyDocs === 0}
-            onClick={() => onNavigate('assistant')}
+            disabled
+            title="AI Assistant is currently under upgrade"
           >
-            <Bot size={16} /> Ask AI Assistant
+            <Bot size={16} /> AI Assistant (Upgrade in Progress)
           </button>
           <button
             type="button"
