@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     app_name: str = "FinDoc AI Backend"
     app_version: str = "0.3.0"
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,https://stat-lix.vercel.app"
     upload_dir: Path = Path(__file__).resolve().parent / "uploads"
     max_file_size_bytes: int = 20 * 1024 * 1024  # 20 MB
     database_url: str = "sqlite:///./findoc.db"
